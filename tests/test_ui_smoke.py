@@ -1297,6 +1297,10 @@ class UiSmokeTest(unittest.TestCase):
         schluessel = ("kommunal_pacht/db_host", "kommunal_pacht/db_user", dbm.S_PASSWORT_ALT, dbm.S_AUTHCFG,
                       dbm.S_SSLMODE, dbm.S_SSLROOTCERT)
         alt = {k: s.value(k) for k in schluessel}
+        # TLS-Stufe nur aus dem Profil, nicht aus der Umgebung (die CI setzt POSTGRES_SSLMODE=disable)
+        umgebung = mock.patch.dict(os.environ)
+        umgebung.start()
+        os.environ.pop("POSTGRES_SSLMODE", None)
         try:
             # Altbestand: Passwort im Klartext im Profil -> beim Laden in die Authentifizierungsdatenbank
             for k in (dbm.S_AUTHCFG, dbm.S_SSLMODE, dbm.S_SSLROOTCERT):
@@ -1349,6 +1353,7 @@ class UiSmokeTest(unittest.TestCase):
             self.assertFalse(s.contains(dbm.S_AUTHCFG))
             self.assertIn("password=", dbm.DatabaseManager(ohne).build_qgis_uri("pacht", "v", "g").uri(False))
         finally:
+            umgebung.stop()
             for k, v in alt.items():
                 if v is None:
                     s.remove(k)
