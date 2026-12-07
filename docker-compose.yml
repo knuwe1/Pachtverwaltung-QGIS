@@ -1,0 +1,49 @@
+# Fester Projektname: Container und das Daten-Volume pachtvertragapp_postgis_data hängen nicht vom Ordnernamen ab
+# (Repository umbenannt in Pachtverwaltung-QGIS; ein umbenannter Ordner findet die Datenbank weiter).
+name: pachtvertragapp
+# Nur für Entwicklung und Test (#448): Ports nur auf diesem Rechner (POSTGRES_BIND/PGADMIN_BIND = 0.0.0.0 öffnet sie
+# bewusst ins Netz), Passwörter ohne Vorgabe aus .env (legt `make up` an), Images mit festem Digest.
+
+services:
+  postgis:
+    image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+    container_name: pacht_postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kommunal_pacht}
+      POSTGRES_USER: ${POSTGRES_USER:-pacht_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt – make up legt .env an}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "${POSTGRES_BIND:-127.0.0.1}:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgis_data:/var/lib/postgresql/data
+      - ./kern/pachtkern/schema/init:/docker-entrypoint-initdb.d:ro
+      - ./db/queries:/queries:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pacht_admin} -d ${POSTGRES_DB:-kommunal_pacht}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgadmin:
+    image: dpage/pgadmin4:9.19.0@sha256:3591b3d02910dcd817dec6fcaa681c278ba6966945283dd0ea0042731c330c83
+    container_name: pacht_pgadmin
+    restart: unless-stopped
+    profiles:
+      - tools
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@kommune.de}
+      # ohne Passwort startet pgAdmin nicht (.env legt `make up` an); kein :?, sonst bräuchte jeder Aufruf es
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-}
+      # Server-Modus: Anmeldung mit PGADMIN_EMAIL und PGADMIN_PASSWORD (ohne ihn wäre pgAdmin offen)
+      PGADMIN_CONFIG_SERVER_MODE: "True"
+    ports:
+      - "${PGADMIN_BIND:-127.0.0.1}:${PGADMIN_PORT:-8080}:80"
+    depends_on:
+      postgis:
+        condition: service_healthy
+
+volumes:
+  postgis_data:
+

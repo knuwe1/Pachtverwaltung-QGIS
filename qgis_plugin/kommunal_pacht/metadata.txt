@@ -1,0 +1,17 @@
+[general]
+name=Kommunale Pachtverwaltung (ALKIS / PostNAS)
+qgisMinimumVersion=3.28
+description=Fachschale zur Verwaltung kommunaler Pachtverträge, Teilflächen-Verpachtung und ALKIS-Fortführungen (PostNAS) auf PostgreSQL/PostGIS (EPSG:25832).
+version=1.2.1
+author=Knut Wehr
+email=knut.wehr@gmail.com
+about=Umfassende Pachtvertrags-Fachschale für Kommunen auf Basis von QGIS und PostgreSQL/PostGIS (NorBIT alkisimport im Schema public). Unterstützt die Verpachtung von ganzen Flurstücken sowie beliebigen Teilflächen (Schlägen), automatische Verschneidung gegen ax_flurstueck, Sliver-Filterung, Doppelverpachtungs-Prüfung sowie einen interaktiven Assistenten zur Historisierung und Übernahme von ALKIS-Katasterfortführungen.
+tracker=https://github.com/knuwe1/Pachtverwaltung-QGIS/issues
+repository=https://github.com/knuwe1/Pachtverwaltung-QGIS
+hasProcessingProvider=no
+tags=alkis,postnas,pacht,liegenschaften,kommune,postgis,flurstueck,teilflaeche
+category=Database
+icon=icon.svg
+experimental=False
+deprecated=False
+

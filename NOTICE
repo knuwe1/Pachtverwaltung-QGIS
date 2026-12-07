@@ -1,0 +1,40 @@
+Pachtverwaltung-QGIS (Kommunale Pachtverwaltung, QGIS-Plugin)
+Teil der Produktfamilie Pachtverwaltung (Pachtverwaltung-Core, -Web, -QGIS)
+
+Copyright 2026 Knut Wehr und Jens Rieso
+
+Ursprung:
+  Entstanden als privates Projekt von Knut Wehr und Jens Rieso:
+  Fachanwendung zur Verwaltung kommunaler Pachtverträge.
+  Ursprüngliche Quelle: https://github.com/knuwe1/Pachtverwaltung-QGIS
+
+Urheber (Miturheber nach § 8 UrhG):
+  Knut Wehr  – Software Engineer
+  Jens Rieso – Product Owner
+
+Dieses Programm ist freie Software: Sie können es unter den Bedingungen der
+GNU General Public License, Version 3 oder (nach Ihrer Wahl) jeder späteren
+Version, weitergeben und/oder verändern (siehe LICENSE). Es wird OHNE JEDE
+GEWÄHRLEISTUNG bereitgestellt.
+
+Zusätzliche Bestimmungen nach § 7 der GNU GPL Version 3:
+
+  a) Nach § 7(b): Die obigen Vermerke zu Ursprung und Urhebern sind in allen
+     Kopien und veränderten Fassungen zu erhalten. Programme, die
+     „Angemessene rechtliche Hinweise“ anzeigen, müssen dort auch diese
+     Vermerke anzeigen (im Plugin: Hilfe → Über die Pachtverwaltung).
+  b) Nach § 7(c): Veränderte Fassungen müssen als solche gekennzeichnet sein
+     und dürfen nicht als Originalfassung ausgegeben werden.
+  c) Nach § 7(e): Diese Lizenz gewährt keine Rechte an den Namen
+     „Pachtverwaltung“ und „Kommunale Pachtverwaltung“ als Kennzeichen.
+
+Komponenten Dritter:
+  QGIS (GPL-2.0-or-later) und PyQt5 (GPL-3.0) stellt die QGIS-Installation
+  bereit; sie werden nicht mitgeliefert.
+  kern/ bzw. _kern/ im Plugin-Paket: Pachtverwaltung-Core, Apache License 2.0,
+  eigene LICENSE und NOTICE.
+  vendor/python/: pypdfium2 4.30.0, (Apache-2.0 OR BSD-3-Clause) AND
+  LicenseRef-PdfiumThirdParty, Lizenztexte im jeweiligen dist-info.
+  vendor/tesseract/: Tesseract für Windows, Apache-2.0, Lizenzdateien der
+  Installation liegen bei.
+  Übersicht mit Pfaden und Lizenzen: THIRD-PARTY-NOTICES.md.

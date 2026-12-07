@@ -1,0 +1,154 @@
+# QGIS-Plugin (#426): Plugin-ZIP mit dem Kern bauen, alle Module in QGIS ohne Fenster laden, Tests mit PostGIS (#434).
+# Der Kern kommt als Submodul kern/ aus dem öffentlichen Repository Pachtverwaltung-Core, ohne eigenes Token;
+# Zugangsdaten bleiben nicht im Arbeitsverzeichnis (persist-credentials: false), damit Folgeschritte mit
+# fremdem Code (pip, Container) sie nicht lesen können (#451).
+# Actions per Commit-SHA, Images per Digest (#451); Aktualisierung über Dependabot (.github/dependabot.yml).
+name: Plugin
+
+on:
+  push:
+    branches: [dev, test, main]
+  pull_request:
+
+# Nur lesend; kein Job braucht Schreibrechte am Repository (#451)
+permissions:
+  contents: read
+
+jobs:
+  paket:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.12"
+      - run: pip install "./kern[alle]"
+      - name: Plugin-ZIP
+        run: python3 scripts/package_plugin.py
+      - name: Inhalt prüfen
+        run: |
+          z=$(find dist -name "*.zip" | head -1)
+          unzip -l "$z" | grep -q "kommunal_pacht/_kern/pachtkern/__init__.py"
+          unzip -l "$z" | grep -q "kommunal_pacht/_kern/pachtkern/schema/init/03_schema_pacht.sql"
+          if unzip -l "$z" | grep -q "06_seed_demo_data.sql"; then echo "Demobestand im Paket"; exit 1; fi
+          cd dist && sha256sum -c ./*.sha256
+      # Das Artefakt enthält den Kern (Bestandteil des Plugins); nur kurz aufbewahren
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: plugin-zip
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          retention-days: 7
+
+  tests:
+    # make test in QGIS ohne Fenster gegen eine PostGIS aus dem Basisschema des Kerns (#434); die Tests legen
+    # selbst eine Testkopie mit eigenem Testbestand an (tests/testdatenbank.py)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: qgis/qgis:3.40@sha256:d664f1eca1ef4f615efd92b944c90896622bc75f0446357dc50c2e56b379ddd9
+    services:
+      db:
+        image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+        env:
+          POSTGRES_DB: kommunal_pacht
+          POSTGRES_USER: pacht_admin
+          POSTGRES_PASSWORD: pacht_geheim
+        options: >-
+          --health-cmd "pg_isready -U pacht_admin -d kommunal_pacht" --health-interval 5s --health-retries 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: pacht_admin
+      POSTGRES_PASSWORD: pacht_geheim
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: PDF-Leser für die Vertragsscan-Tests (dieselbe Version und Prüfsumme wie im Plugin-Paket)
+        run: |
+          python3 scripts/vendor_ocr.py --anforderungen > /tmp/anforderungen.txt
+          python3 -m pip install -q --break-system-packages --require-hashes --no-deps -r /tmp/anforderungen.txt
+      - name: Basisschema
+        run: |
+          python3 - <<'EOF'
+          import sys, psycopg2
+          sys.path.insert(0, "kern")
+          con = psycopg2.connect(host="db", dbname="kommunal_pacht", user="pacht_admin", password="pacht_geheim")
+          con.autocommit = True
+          from pachtkern import schema  # Basisschema mit Demobestand (getrennte Verzeichnisse, Core #15)
+          for f in schema.init_skripte(mit_demodaten=True):
+              con.cursor().execute(open(f, encoding="utf-8").read())
+          EOF
+      - name: Tests
+        run: make test
+
+  qgis:
+    # Plugin aus dem ZIP in QGIS laden (ohne Fenster): jedes Modul muss sich importieren lassen
+    needs: paket
+    runs-on: ubuntu-latest
+    container: qgis/qgis:3.40@sha256:d664f1eca1ef4f615efd92b944c90896622bc75f0446357dc50c2e56b379ddd9
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: plugin-zip
+      - name: Module laden
+        run: |
+          sha256sum -c ./*.sha256
+          mkdir -p /tmp/plugins && python3 -m zipfile -e ./*.zip /tmp/plugins
+          cd /tmp/plugins && python3 - <<'EOF'
+          import importlib, pkgutil, sys
+          from qgis.core import QgsApplication
+          app = QgsApplication([], False); app.initQgis()
+          import kommunal_pacht
+          fehler = []
+          for m in pkgutil.walk_packages(kommunal_pacht.__path__, "kommunal_pacht."):
+              if "._kern" in m.name or ".vendor" in m.name:
+                  continue
+              try:
+                  importlib.import_module(m.name)
+              except Exception as e:
+                  fehler.append(f"{m.name}: {e!r}")
+          import pachtkern
+          print("Kern", pachtkern.__version__, "aus", pachtkern.__file__)
+          print("\n".join(fehler) or "alle Module geladen")
+          sys.exit(1 if fehler else 0)
+          EOF
+
+  # Sicherheitsprüfungen (#451); dieselben Befehle lokal: make pruefen
+  pruefung:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: Werkzeuge
+        run: pip install pip-audit==2.10.1 bandit==1.9.4
+      # bekannte Schwachstellen der mitgelieferten Python-Pakete; Stückliste (SBOM, CycloneDX) als Artefakt
+      - name: pip-audit und SBOM
+        run: |
+          python3 scripts/vendor_ocr.py --anforderungen > anforderungen.txt
+          pip-audit --require-hashes --disable-pip --no-deps -r anforderungen.txt -f cyclonedx-json -o sbom-plugin.cdx.json
+      - name: bandit (Plugin und Skripte, ab mittlerer Schwere)
+        run: bandit -q -r qgis_plugin/kommunal_pacht scripts -x qgis_plugin/kommunal_pacht/vendor -ll
+      - name: gitleaks (gesamte Git-Historie)
+        run: >-
+          docker run --rm -v ${{ github.workspace }}:/repo:ro -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory
+          -e GIT_CONFIG_VALUE_0=/repo ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --no-banner --redact --exit-code 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: sbom
+          path: sbom-plugin.cdx.json
+          retention-days: 90
