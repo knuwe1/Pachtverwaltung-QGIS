@@ -3,7 +3,7 @@
 
 <img src=".github/assets/banner/banner-qgis.svg" width="100%" alt="Pachtverwaltung-QGIS">
 
-<img src=".github/assets/badges/version-qgis.svg" alt="Version 1.2.1"> <img src=".github/assets/badges/qgis-min.svg" alt="QGIS ab 3.28"> <img src=".github/assets/badges/postgis.svg" alt="PostgreSQL 16 / PostGIS 3.4">
+<img src=".github/assets/badges/version-qgis.svg" alt="Version 1.3.0"> <img src=".github/assets/badges/qgis-min.svg" alt="QGIS ab 3.28"> <img src=".github/assets/badges/postgis.svg" alt="PostgreSQL 16 / PostGIS 3.4">
 
 </div>
 
