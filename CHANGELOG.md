@@ -2,6 +2,12 @@
 
 Funktionsänderungen des QGIS-Plugins je Version; Einzelheiten in den verlinkten Issues und Pull Requests. Versionsnummer: `qgis_plugin/kommunal_pacht/metadata.txt`. Release-Ablauf: Kapitel 7.11 der [Dokumentation](https://github.com/knuwe1/Pachtverwaltung-Core/blob/main/docs/README.md).
 
+## Unveröffentlicht
+
+### Neu
+
+- **Warnung beim Aufteilen, wenn ein Vertrag keine aktive Pachtfläche behält** (#9): Verliert ein Vertrag beim Aufteilen eines Flurstücks sein letztes Los, nennt die Zusammenfassung ihn in Rot (danach z. B. kein Lageplan), und die Rückfrage beim Speichern wird zur Warnung mit „Nein“ als Vorgabe. Kern mit Core #8
+
 ## 1.2.1 – 07.12.2026
 
 Erstes Release der öffentlichen Repositories. Inhaltlich wie 1.2.0; Beispielnamen und Testdaten sind erfunden, die CI holt den Kern ohne eigenes Token. Issue- und PR-Nummern in den Abschnitten darunter beziehen sich auf die nicht öffentlichen Archiv-Repositories (Kapitel 1, Abschnitt 1.6 der Dokumentation). Kern 1.2.1.
