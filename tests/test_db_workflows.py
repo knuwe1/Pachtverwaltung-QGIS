@@ -2571,6 +2571,8 @@ class TestLivePostGISWorkflows(unittest.TestCase):
             self.assertEqual({v["vertrag_id"]: v["lose"][0]["art"] for v in vorschau["vertraege"]},
                              {a: "geaendert", b: "geaendert", c: "geaendert", d: "geaendert"})
             self.assertEqual(vorschau["leere_lose"], [])
+            self.assertEqual(vorschau["vertraege_ohne_pachtflaeche"], [])
+            self.assertFalse(any(v["keine_aktive_mehr"] for v in vorschau["vertraege"]))
             erg = svc.aufteilen(gml, zuordnung, grund="Test 135 Aufteilung")
             self.assertEqual(sorted(erg["geaendert"]), sorted(lose.values()))
             self.assertEqual((erg["beendet"], erg["geloescht"], erg["neue_lose"]), ([], [], []))
@@ -2626,6 +2628,11 @@ class TestLivePostGISWorkflows(unittest.TestCase):
             self.assertEqual(arten[(a, f"Ganz {a}")], "bleibt")
             self.assertEqual((arten[(c, f"Ganz {c}")], arten[(d, f"Ganz {d}")], arten[(e, "Los E")]), ("leer", "leer", "neu"))
             self.assertEqual({lo["id"] for lo in vorschau["leere_lose"]}, {lose[c], lose[d]})
+            # C und D verlieren ihr einziges Los: Warnung vor dem Speichern (danach z. B. kein Lageplan)
+            self.assertEqual({v["vertrag_id"]: v["keine_aktive_mehr"] for v in vorschau["vertraege"]},
+                             {a: False, b: False, c: True, d: True, e: False})
+            self.assertEqual([v["vertrag_id"] for v in vorschau["vertraege_ohne_pachtflaeche"]],
+                             [v["vertrag_id"] for v in vorschau["vertraege"] if v["vertrag_id"] in (c, d)])
             self.assertAlmostEqual(vorschau["unverpachtet_m2"], teil_von(lose[c])["flaeche_m2"]
                                    + sum(t["flaeche_m2"] for t in teile[4:]), delta=0.1)
             erg = svc.aufteilen(gml, neu, {"nutzungsart_code": "GRUENLAND", "preis_pro_einheit_eur": 200},

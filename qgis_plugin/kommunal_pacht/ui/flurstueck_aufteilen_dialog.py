@@ -56,6 +56,15 @@ def _ha(m2) -> str:
     return f"{fmt_num(float(m2) / 10000, 4)} ha"
 
 
+def _warnung_ohne_pachtflaeche(vorschau: dict) -> str:
+    """Warnung für Verträge, die nach dem Aufteilen keine aktive Pachtfläche mehr haben (HTML)."""
+    ohne = vorschau["vertraege_ohne_pachtflaeche"]
+    liste = ", ".join(f"{esc(v['vertragsnummer'])} ({esc(v['paechter_name'])})" for v in ohne)
+    return (f"⚠ {'Diese Verträge haben' if len(ohne) > 1 else 'Dieser Vertrag hat'} danach keine aktive "
+            f"Pachtfläche mehr: {liste}. Für {'sie' if len(ohne) > 1 else 'ihn'} lässt sich z. B. kein Lageplan "
+            f"mehr erzeugen. Bitte prüfen, ob ein Teil einem Los {'dieser Verträge' if len(ohne) > 1 else 'dieses Vertrags'} "
+            "zugeordnet werden soll.")
+
 class FlurstueckAufteilenDialog(QDialog):
     LOSE_COLUMNS = [
         ColumnDef("los", "Pachtlos", core=True),
@@ -459,6 +468,8 @@ class FlurstueckAufteilenDialog(QDialog):
             aktion = self._leere_lose_aktion()
             zeilen.append(f"Leer ausgehende Lose werden <b>{'gelöscht' if aktion == gl.LEERE_LOSE_LOESCHEN else 'beendet'}</b> "
                           "(Stammdaten → Pachtflächen).")
+        if vorschau.get("vertraege_ohne_pachtflaeche"):
+            zeilen.append(f"<span style='color:#b00000;'>{_warnung_ohne_pachtflaeche(vorschau)}</span>")
         self.lbl_zusammenfassung.setText("<br>".join(zeilen))
         self._vorschau = vorschau
 
@@ -524,12 +535,20 @@ class FlurstueckAufteilenDialog(QDialog):
                 elif lo["art"] == "leer":
                     zeilen.append(f"• {esc(lo['los_bezeichnung'])} (Vertrag {esc(v['vertragsnummer'])}): "
                                   f"<b>wird {'gelöscht' if aktion == gl.LEERE_LOSE_LOESCHEN else 'beendet'}</b>")
-        if QMessageBox.question(
-            self, f"{self._wort()} aufteilen",
-            f"{self._wort()} {esc(self.info['flurstueck']['flurstueck_nr'])} "
-            f"{'werden' if self.gebiet else 'wird'} in {len(teile)} Teile aufgeteilt:<br>"
-            + "<br>".join(zeilen) + "<br><br>Alle Änderungen stehen im Revisions-Log der Verträge. Fortfahren?",
-        ) != QMessageBox.Yes:
+        text = (f"{self._wort()} {esc(self.info['flurstueck']['flurstueck_nr'])} "
+                f"{'werden' if self.gebiet else 'wird'} in {len(teile)} Teile aufgeteilt:<br>" + "<br>".join(zeilen))
+        if vorschau.get("vertraege_ohne_pachtflaeche"):
+            # Warnung mit „Nein“ als Vorgabe: ohne aktive Pachtfläche z. B. kein Lageplan mehr
+            text += f"<br><br><b style='color:#b00000;'>{_warnung_ohne_pachtflaeche(vorschau)}</b>"
+            antwort = QMessageBox.warning(self, f"{self._wort()} aufteilen",
+                                          text + "<br><br>Alle Änderungen stehen im Revisions-Log der Verträge. "
+                                                 "Trotzdem fortfahren?",
+                                          QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        else:
+            antwort = QMessageBox.question(self, f"{self._wort()} aufteilen",
+                                           text + "<br><br>Alle Änderungen stehen im Revisions-Log der Verträge. "
+                                                  "Fortfahren?")
+        if antwort != QMessageBox.Yes:
             return
         betroffen = [v for v in vorschau["vertraege"] if abs(v["nachher_m2"] - v["vorher_m2"]) >= 0.5]
         pacht_neu = jahrespacht_abfragen(self, betroffen, bool(getattr(self.ctx, "pachtzins_berechnet", False)),
